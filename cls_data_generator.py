@@ -163,8 +163,12 @@ class DataGenerator(object):
             self._doa_len = 3 # Cartesian
 
         if self._per_file:
-            self._batch_size = int(np.ceil(max_frames/float(self._feature_seq_len)))
-            print('\tWARNING: Resetting batch size to {}. To accommodate the inference of longest file of {} frames in a single batch'.format(self._batch_size, max_frames))
+            # Keep original batch size and handle long files through chunking
+            max_chunks_needed = int(np.ceil(max_frames/float(self._feature_seq_len)))
+            if max_chunks_needed > self._batch_size:
+                print('\tINFO: Longest file has {} frames needing {} chunks. Will use chunking with batch_size {}'.format(max_frames, max_chunks_needed, self._batch_size))
+            else:
+                print('\tINFO: Max file length {} frames fits within batch_size {}'.format(max_frames, self._batch_size))
             self._nb_total_batches = len(self._filenames_list)
         else:
             self._nb_total_batches = int(np.floor(total_frames / (self._batch_size*self._feature_seq_len)))
@@ -220,14 +224,20 @@ class DataGenerator(object):
                     # If self._per_file is True, this returns the sequences belonging to a single audio recording
                     if self._per_file:
                         extra_frames = self._feature_batch_seq_len - temp_feat.shape[0]
-                        extra_feat = np.ones((extra_frames, temp_feat.shape[1])) * 1e-6
+                        if extra_frames > 0:  # Only add padding if needed
+                            extra_feat = np.ones((extra_frames, temp_feat.shape[1])) * 1e-6
+                        else:
+                            extra_feat = np.array([])  # No padding needed
 
                         for row_cnt, row in enumerate(extra_feat):
                             self._circ_buf_feat.append(row)
 
                         if self._modality == 'audio_visual':
                             vid_feat_extra_frames = self._vid_feature_batch_seq_len - temp_vid_feat.shape[0]
-                            extra_vid_feat = np.ones((vid_feat_extra_frames, temp_vid_feat.shape[1], temp_vid_feat.shape[2])) * 1e-6
+                            if vid_feat_extra_frames > 0:  # Only add padding if needed
+                                extra_vid_feat = np.ones((vid_feat_extra_frames, temp_vid_feat.shape[1], temp_vid_feat.shape[2])) * 1e-6
+                            else:
+                                extra_vid_feat = np.array([])  # No padding needed
 
                             for vf_row_cnt, vf_row in enumerate(extra_vid_feat):
                                 self._circ_buf_vid_feat.append(vf_row)
@@ -291,19 +301,28 @@ class DataGenerator(object):
                     # If self._per_file is True, this returns the sequences belonging to a single audio recording
                     if self._per_file:
                         feat_extra_frames = self._feature_batch_seq_len - temp_feat.shape[0]
-                        extra_feat = np.ones((feat_extra_frames, temp_feat.shape[1])) * 1e-6
+                        if feat_extra_frames > 0:  # Only add padding if needed
+                            extra_feat = np.ones((feat_extra_frames, temp_feat.shape[1])) * 1e-6
+                        else:
+                            extra_feat = np.array([])  # No padding needed
 
                         if self._modality == 'audio_visual':
                             vid_feat_extra_frames = self._vid_feature_batch_seq_len - temp_vid_feat.shape[0]
-                            extra_vid_feat = np.ones(
-                                (vid_feat_extra_frames, temp_vid_feat.shape[1], temp_vid_feat.shape[2])) * 1e-6
+                            if vid_feat_extra_frames > 0:  # Only add padding if needed
+                                extra_vid_feat = np.ones(
+                                    (vid_feat_extra_frames, temp_vid_feat.shape[1], temp_vid_feat.shape[2])) * 1e-6
+                            else:
+                                extra_vid_feat = np.array([])  # No padding needed
 
                         label_extra_frames = self._label_batch_seq_len - temp_label.shape[0]
-                        if self._multi_accdoa is True:
-                            extra_labels = np.zeros(
-                                (label_extra_frames, self._num_track_dummy, self._num_axis, self._num_class))
+                        if label_extra_frames > 0:  # Only add padding if needed
+                            if self._multi_accdoa is True:
+                                extra_labels = np.zeros(
+                                    (label_extra_frames, self._num_track_dummy, self._num_axis, self._num_class))
+                            else:
+                                extra_labels = np.zeros((label_extra_frames, temp_label.shape[1]))
                         else:
-                            extra_labels = np.zeros((label_extra_frames, temp_label.shape[1]))
+                            extra_labels = np.array([])  # No padding needed
 
                         for f_row in extra_feat:
                             self._circ_buf_feat.append(f_row)

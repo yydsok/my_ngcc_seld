@@ -430,25 +430,40 @@ class FeatureClass:
         create_folder(self._feat_dir)
         from multiprocessing import Pool
         import time
+        from tqdm import tqdm
         start_s = time.time()
         # extraction starts
         print('Extracting spectrogram:')
         print('\t\taud_dir {}\n\t\tdesc_dir {}\n\t\tfeat_dir {}'.format(
             self._aud_dir, self._desc_dir, self._feat_dir))
-        arg_list = []
+
+        # First collect all files to process
+        file_list = []
         for sub_folder in os.listdir(self._aud_dir):
             loc_aud_folder = os.path.join(self._aud_dir, sub_folder)
-            for file_cnt, file_name in enumerate(os.listdir(loc_aud_folder)):
+            for file_name in os.listdir(loc_aud_folder):
+                if file_name.endswith('.wav'):
+                    file_list.append((sub_folder, file_name))
+
+        print(f'Found {len(file_list)} audio files to process')
+
+        # Process with progress bar
+        arg_list = []
+        with tqdm(total=len(file_list), desc="Extracting features", unit="files") as pbar:
+            for file_cnt, (sub_folder, file_name) in enumerate(file_list):
+                loc_aud_folder = os.path.join(self._aud_dir, sub_folder)
                 wav_filename = '{}.wav'.format(file_name.split('.')[0])
                 wav_path = os.path.join(loc_aud_folder, wav_filename)
                 feat_path = os.path.join(self._feat_dir, '{}.npy'.format(wav_filename.split('.')[0]))
                 self.extract_file_feature((file_cnt, wav_path, feat_path))
                 arg_list.append((file_cnt, wav_path, feat_path))
+                pbar.update(1)
+                pbar.set_postfix({'Current': file_name[:20]})
 #        with Pool() as pool:
 #            result = pool.map(self.extract_file_feature, iterable=arg_list)
 #            pool.close()
 #            pool.join()
-        print(time.time()-start_s)
+        print(f'Feature extraction completed in {time.time()-start_s:.1f} seconds')
 
     def preprocess_features(self):
         # Setting up folders and filenames

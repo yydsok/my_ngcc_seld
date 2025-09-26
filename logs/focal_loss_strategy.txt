@@ -1,0 +1,140 @@
+	quick_test: False
+	finetune_mode: True
+	dataset_dir: ./data_2024/
+	feat_label_dir: ./data_2024/seld_feat_label/
+	model_dir: models_audio
+	dcase_output_dir: results_audio
+	mode: dev
+	dataset: mic
+	fs: 24000
+	hop_len_s: 0.02
+	label_hop_len_s: 0.1
+	max_audio_len_s: 60
+	nb_mel_bins: 64
+	use_salsalite: False
+	raw_chunks: True
+	saved_chunks: True
+	fmin_doa_salsalite: 50
+	fmax_doa_salsalite: 2000
+	fmax_spectra_salsalite: 9000
+	model: cstformer
+	modality: audio
+	multi_accdoa: True
+	thresh_unify: 8
+	label_sequence_length: 50
+	batch_size: 64
+	eval_batch_size: 128
+	dropout_rate: 0.02
+	nb_cnn2d_filt: 64
+	f_pool_size: [1, 1, 1]
+	nb_heads: 8
+	nb_self_attn_layers: 2
+	nb_transformer_layers: 2
+	nb_rnn_layers: 2
+	rnn_size: 128
+	nb_fnn_layers: 1
+	fnn_size: 256
+	nb_epochs: 250
+	eval_freq: 5
+	lr: 3e-05
+	final_lr: 5e-07
+	weight_decay: 0.01
+	predict_tdoa: False
+	warmup: 2
+	relative_dist: True
+	no_dist: False
+	average: macro
+	segment_based_metrics: False
+	evaluate_distance: True
+	lad_doa_thresh: 20
+	lad_dist_thresh: inf
+	lad_reldist_thresh: 1.0
+	encoder: conv
+	LinearLayer: False
+	FreqAtten: True
+	ChAtten_DCA: False
+	ChAtten_ULE: True
+	CMT_block: True
+	CMT_split: False
+	use_ngcc: True
+	use_mfcc: False
+	feature_label_resolution: 5
+	feature_sequence_length: 250
+	t_pool_size: [1, 1, 5]
+	patience: 100
+	t_pooling_loc: front
+	pretrained_model_weights: models_audio/444_finetune_run_dev_split0_multiaccdoa_mic_gcc_model.h5
+	n_mics: 4
+	ngcc_channels: 32
+	ngcc_out_channels: 16
+	use_mel: True
+	lambda: 0.0
+	max_tau: 6
+	tracks: 3
+	fixed_tdoa: True
+	detection_threshold: 0.2
+	use_focal_loss: True
+	focal_alpha: 0.25
+	focal_gamma: 2.0
+	use_class_weights: True
+	label_smoothing: 0.1
+	cst_type: large
+	nb_channels: 100
+	unique_classes: 13
+
+
+---------------------------------------------------------------------------------------------------
+------------------------------------      SPLIT [4]   -----------------------------------------------
+---------------------------------------------------------------------------------------------------
+unique_name: 666_focal_loss_strategy_dev_split0_multiaccdoa_mic_gcc
+
+Loading training dataset:
+[3]
+Loading validation dataset:
+[4]
+Using DataParallel with 4 GPUs
+Running in finetuning mode. Initializing the model to the weights - models_audio/444_finetune_run_dev_split0_multiaccdoa_mic_gcc_model.h5
+---------------- SELD-net -------------------
+FEATURES:
+	data_in: (64, 4, 250, 480)
+	data_out: (64, 50, 156)
+
+MODEL:
+	dropout_rate: 0.02
+	CNN: nb_cnn_filt: 64, f_pool_size[1, 1, 1], t_pool_size[1, 1, 5]
+, rnn_size: 128
+, nb_attention_blocks: 2
+, fnn_size: 256
+
+Dumping recording-wise val results in: results_audio/666_focal_loss_strategy_dev_split0_multiaccdoa_mic_gcc_20250926104337_val
+🎯 Using Focal Loss for class imbalance handling
+epoch: 0, time: 40.19/197.14, train_loss: 0.0064, val_loss: 0.0153, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.57/1.18/0.48/0.43, best_val_epoch: 0 (0.32/21.57/1.18/0.48/0.43)
+epoch: 1, time: 37.63/197.14, train_loss: 0.0063, val_loss: 0.0153, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.57/1.18/0.48/0.43, best_val_epoch: 0 (0.32/21.57/1.18/0.48/0.43)
+epoch: 2, time: 38.02/197.14, train_loss: 0.0063, val_loss: 0.0153, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.57/1.18/0.48/0.43, best_val_epoch: 0 (0.32/21.57/1.18/0.48/0.43)
+epoch: 3, time: 37.25/197.14, train_loss: 0.0063, val_loss: 0.0153, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.57/1.18/0.48/0.43, best_val_epoch: 0 (0.32/21.57/1.18/0.48/0.43)
+epoch: 4, time: 37.18/197.14, train_loss: 0.0063, val_loss: 0.0153, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.57/1.18/0.48/0.43, best_val_epoch: 0 (0.32/21.57/1.18/0.48/0.43)
+epoch: 5, time: 37.76/197.05, train_loss: 0.0062, val_loss: 0.0147, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.29/1.12/0.46/0.42, best_val_epoch: 5 (0.33/21.29/1.12/0.46/0.42)
+epoch: 6, time: 37.64/197.05, train_loss: 0.0062, val_loss: 0.0147, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.29/1.12/0.46/0.42, best_val_epoch: 5 (0.33/21.29/1.12/0.46/0.42)
+epoch: 7, time: 37.20/197.05, train_loss: 0.0061, val_loss: 0.0147, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.29/1.12/0.46/0.42, best_val_epoch: 5 (0.33/21.29/1.12/0.46/0.42)
+epoch: 8, time: 37.48/197.05, train_loss: 0.0061, val_loss: 0.0147, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.29/1.12/0.46/0.42, best_val_epoch: 5 (0.33/21.29/1.12/0.46/0.42)
+epoch: 9, time: 38.25/197.05, train_loss: 0.0061, val_loss: 0.0147, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.29/1.12/0.46/0.42, best_val_epoch: 5 (0.33/21.29/1.12/0.46/0.42)
+epoch: 10, time: 38.31/198.40, train_loss: 0.0060, val_loss: 0.0143, F/AE/Dist_err/Rel_dist_err/SELD: 0.34/21.22/1.07/0.44/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 11, time: 37.12/198.40, train_loss: 0.0060, val_loss: 0.0143, F/AE/Dist_err/Rel_dist_err/SELD: 0.34/21.22/1.07/0.44/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 12, time: 37.88/198.40, train_loss: 0.0059, val_loss: 0.0143, F/AE/Dist_err/Rel_dist_err/SELD: 0.34/21.22/1.07/0.44/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 13, time: 37.98/198.40, train_loss: 0.0059, val_loss: 0.0143, F/AE/Dist_err/Rel_dist_err/SELD: 0.34/21.22/1.07/0.44/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 14, time: 37.95/198.40, train_loss: 0.0059, val_loss: 0.0143, F/AE/Dist_err/Rel_dist_err/SELD: 0.34/21.22/1.07/0.44/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 15, time: 37.69/198.19, train_loss: 0.0058, val_loss: 0.0141, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.61/0.99/0.42/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 16, time: 37.35/198.19, train_loss: 0.0057, val_loss: 0.0141, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.61/0.99/0.42/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 17, time: 37.64/198.19, train_loss: 0.0058, val_loss: 0.0141, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.61/0.99/0.42/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 18, time: 37.62/198.19, train_loss: 0.0057, val_loss: 0.0141, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.61/0.99/0.42/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 19, time: 37.61/198.19, train_loss: 0.0058, val_loss: 0.0141, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/21.61/0.99/0.42/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 20, time: 37.75/198.57, train_loss: 0.0058, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.90/0.96/0.42/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 21, time: 37.40/198.57, train_loss: 0.0057, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.90/0.96/0.42/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 22, time: 37.70/198.57, train_loss: 0.0056, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.90/0.96/0.42/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 23, time: 37.86/198.57, train_loss: 0.0056, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.90/0.96/0.42/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 24, time: 37.56/198.57, train_loss: 0.0056, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.32/21.90/0.96/0.42/0.41, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 25, time: 37.77/198.50, train_loss: 0.0056, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/22.13/0.93/0.41/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 26, time: 37.89/198.50, train_loss: 0.0055, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/22.13/0.93/0.41/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 27, time: 37.83/198.50, train_loss: 0.0055, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/22.13/0.93/0.41/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 28, time: 37.63/198.50, train_loss: 0.0055, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/22.13/0.93/0.41/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)
+epoch: 29, time: 37.74/198.50, train_loss: 0.0055, val_loss: 0.0142, F/AE/Dist_err/Rel_dist_err/SELD: 0.33/22.13/0.93/0.41/0.40, best_val_epoch: 10 (0.34/21.22/1.07/0.44/0.41)

@@ -1,0 +1,26 @@
+# Core dependencies
+numpy
+scipy
+matplotlib
+scikit-learn
+joblib
+
+# Deep Learning
+torch
+torchaudio
+torchvision
+einops
+torchinfo
+warmup-scheduler
+
+# Audio processing
+librosa
+speechbrain
+
+# Image processing
+opencv-python
+Pillow
+
+# Other
+ipython
+pyyaml

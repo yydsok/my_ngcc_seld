@@ -4,6 +4,9 @@
 
 import os
 import sys
+
+# Set GPU devices to use only 4,5,6,7 cards
+os.environ['CUDA_VISIBLE_DEVICES'] = '4,5,6,7'
 import numpy as np
 import matplotlib.pyplot as plot
 import cls_feature_class
@@ -26,6 +29,7 @@ from cst_former.CST_former_model import CST_former
 from torchinfo import summary
 from warmup_scheduler import GradualWarmupScheduler
 import random
+from focal_loss_impl import get_improved_criterion
 
 def seed_everything(seed):
     torch.manual_seed(seed)
@@ -302,9 +306,12 @@ def determine_similar_location(sed_pred0, sed_pred1, doa_pred0, doa_pred1, class
 
 
 def eval_epoch(data_generator, model, dcase_output_folder, params, device):
+    detection_threshold = params.get('detection_threshold', 0.5)  # Use configurable threshold
     eval_filelist = data_generator.get_filelist()
     model.eval()
     file_cnt = 0
+    total_files = len(eval_filelist)
+    print(f"\nEvaluating {total_files} files...")
     with torch.no_grad():
         for values in data_generator.generate():
             
@@ -337,6 +344,8 @@ def eval_epoch(data_generator, model, dcase_output_folder, params, device):
 
             output_file = os.path.join(dcase_output_folder, eval_filelist[file_cnt].replace('.npy', '.csv'))
             file_cnt += 1
+            if file_cnt % 10 == 0:
+                print(f"Progress: {file_cnt}/{total_files} files processed ({file_cnt*100/total_files:.1f}%)")
             output_dict = {}
             if params['multi_accdoa'] is True:
                 for frame_cnt in range(sed_pred0.shape[0]):
@@ -347,15 +356,15 @@ def eval_epoch(data_generator, model, dcase_output_folder, params, device):
                         flag_2sim0 = determine_similar_location(sed_pred2[frame_cnt][class_cnt], sed_pred0[frame_cnt][class_cnt], doa_pred2[frame_cnt], doa_pred0[frame_cnt], class_cnt, params['thresh_unify'], params['unique_classes'])
                         # unify or not unify according to flag
                         if flag_0sim1 + flag_1sim2 + flag_2sim0 == 0:
-                            if sed_pred0[frame_cnt][class_cnt]>0.5:
+                            if sed_pred0[frame_cnt][class_cnt]>detection_threshold:
                                 if frame_cnt not in output_dict:
                                     output_dict[frame_cnt] = []
                                 output_dict[frame_cnt].append([class_cnt, doa_pred0[frame_cnt][class_cnt], doa_pred0[frame_cnt][class_cnt+params['unique_classes']], doa_pred0[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred0[frame_cnt][class_cnt]])
-                            if sed_pred1[frame_cnt][class_cnt]>0.5:
+                            if sed_pred1[frame_cnt][class_cnt]>detection_threshold:
                                 if frame_cnt not in output_dict:
                                     output_dict[frame_cnt] = []
                                 output_dict[frame_cnt].append([class_cnt, doa_pred1[frame_cnt][class_cnt], doa_pred1[frame_cnt][class_cnt+params['unique_classes']], doa_pred1[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred1[frame_cnt][class_cnt]])
-                            if sed_pred2[frame_cnt][class_cnt]>0.5:
+                            if sed_pred2[frame_cnt][class_cnt]>detection_threshold:
                                 if frame_cnt not in output_dict:
                                     output_dict[frame_cnt] = []
                                 output_dict[frame_cnt].append([class_cnt, doa_pred2[frame_cnt][class_cnt], doa_pred2[frame_cnt][class_cnt+params['unique_classes']], doa_pred2[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred2[frame_cnt][class_cnt]])
@@ -363,19 +372,19 @@ def eval_epoch(data_generator, model, dcase_output_folder, params, device):
                             if frame_cnt not in output_dict:
                                 output_dict[frame_cnt] = []
                             if flag_0sim1:
-                                if sed_pred2[frame_cnt][class_cnt]>0.5:
+                                if sed_pred2[frame_cnt][class_cnt]>detection_threshold:
                                     output_dict[frame_cnt].append([class_cnt, doa_pred2[frame_cnt][class_cnt], doa_pred2[frame_cnt][class_cnt+params['unique_classes']], doa_pred2[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred2[frame_cnt][class_cnt]])
                                 doa_pred_fc = (doa_pred0[frame_cnt] + doa_pred1[frame_cnt]) / 2
                                 dist_pred_fc = (dist_pred0[frame_cnt] + dist_pred1[frame_cnt]) / 2
                                 output_dict[frame_cnt].append([class_cnt, doa_pred_fc[class_cnt], doa_pred_fc[class_cnt+params['unique_classes']], doa_pred_fc[class_cnt+2*params['unique_classes']], dist_pred_fc[class_cnt]])
                             elif flag_1sim2:
-                                if sed_pred0[frame_cnt][class_cnt]>0.5:
+                                if sed_pred0[frame_cnt][class_cnt]>detection_threshold:
                                     output_dict[frame_cnt].append([class_cnt, doa_pred0[frame_cnt][class_cnt], doa_pred0[frame_cnt][class_cnt+params['unique_classes']], doa_pred0[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred0[frame_cnt][class_cnt]])
                                 doa_pred_fc = (doa_pred1[frame_cnt] + doa_pred2[frame_cnt]) / 2
                                 dist_pred_fc = (dist_pred1[frame_cnt] + dist_pred2[frame_cnt]) / 2
                                 output_dict[frame_cnt].append([class_cnt, doa_pred_fc[class_cnt], doa_pred_fc[class_cnt+params['unique_classes']], doa_pred_fc[class_cnt+2*params['unique_classes']], dist_pred_fc[class_cnt]])
                             elif flag_2sim0:
-                                if sed_pred1[frame_cnt][class_cnt]>0.5:
+                                if sed_pred1[frame_cnt][class_cnt]>detection_threshold:
                                     output_dict[frame_cnt].append([class_cnt, doa_pred1[frame_cnt][class_cnt], doa_pred1[frame_cnt][class_cnt+params['unique_classes']], doa_pred1[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred1[frame_cnt][class_cnt]])
                                 doa_pred_fc = (doa_pred2[frame_cnt] + doa_pred0[frame_cnt]) / 2
                                 dist_pred_fc = (dist_pred2[frame_cnt] + dist_pred0[frame_cnt]) / 2
@@ -389,7 +398,7 @@ def eval_epoch(data_generator, model, dcase_output_folder, params, device):
             else:
                 for frame_cnt in range(sed_pred.shape[0]):
                     for class_cnt in range(sed_pred.shape[1]):
-                        if sed_pred[frame_cnt][class_cnt]>0.5:
+                        if sed_pred[frame_cnt][class_cnt]>detection_threshold:
                             if frame_cnt not in output_dict:
                                 output_dict[frame_cnt] = []
                             output_dict[frame_cnt].append([class_cnt, doa_pred[frame_cnt][class_cnt], doa_pred[frame_cnt][class_cnt+params['unique_classes']], doa_pred[frame_cnt][class_cnt+2*params['unique_classes']]])
@@ -397,6 +406,7 @@ def eval_epoch(data_generator, model, dcase_output_folder, params, device):
 
 
 def test_epoch(data_generator, model, criterion, dcase_output_folder, params, device, criterion_tdoa=None):
+    detection_threshold = params.get('detection_threshold', 0.5)  # Use configurable threshold
     # Number of frames for a 60 second audio with 100ms hop length = 600 frames
     # Number of frames in one batch (batch_size* sequence_length) consists of all the 600 frames above with zero padding in the remaining frames
     test_filelist = data_generator.get_filelist()
@@ -404,8 +414,15 @@ def test_epoch(data_generator, model, criterion, dcase_output_folder, params, de
     nb_test_batches, test_loss = 0, 0.
     model.eval()
     file_cnt = 0
+
+    # Add progress bar for evaluation
+    from tqdm import tqdm
+    total_files = len(test_filelist)
+    print(f"\nStarting evaluation on {total_files} files...")
+
     with torch.no_grad():
-        for values in data_generator.generate():
+        pbar = tqdm(data_generator.generate(), total=total_files, desc="Evaluating", unit="files")
+        for values in pbar:
             if len(values) == 2:
                 data, target = values
                 data, target = torch.tensor(data).to(device).float(), torch.tensor(target).to(device).float()
@@ -414,6 +431,8 @@ def test_epoch(data_generator, model, criterion, dcase_output_folder, params, de
                     max_cnt = data.shape[0] // bs
                     output = []
                     output_tdoa = []
+
+                    # Process complete chunks
                     for cnt in range(0, max_cnt):
                         this_data = data[cnt*bs:(cnt+1)*bs]
                         if criterion_tdoa is not None:
@@ -421,20 +440,51 @@ def test_epoch(data_generator, model, criterion, dcase_output_folder, params, de
                             output.append(this_output)
                             output_tdoa.append(this_output_tdoa)
                         else:
-                            this_output = model(this_data)
-                            output.append(this_output)
-                    
-                    this_data = data[(cnt+1)*bs:]
-                    if criterion_tdoa is not None:
-                        this_output, this_output_tdoa = model(this_data)
-                        output.append(this_output)
-                        output_tdoa.append(this_output_tdoa)
-                        output_tdoa = torch.cat(output_tdoa, dim=0)
+                            print(f"Debug: Processing chunk {cnt}, this_data shape: {this_data.shape}")
+                            try:
+                                this_output = model(this_data)
+                                output.append(this_output)
+                            except Exception as e:
+                                print(f"Error in model forward pass at chunk {cnt}: {e}")
+                                print(f"Input data shape: {this_data.shape}")
+                                raise e
+
+                    # Process remaining data if any
+                    remaining_start = max_cnt * bs
+                    if remaining_start < data.shape[0]:
+                        this_data = data[remaining_start:]
+                        if this_data.shape[0] > 0:  # Ensure non-empty
+                            if criterion_tdoa is not None:
+                                print(f"Debug: Processing remaining data, this_data shape: {this_data.shape}")
+                                try:
+                                    this_output, this_output_tdoa = model(this_data)
+                                    output.append(this_output)
+                                    output_tdoa.append(this_output_tdoa)
+                                except Exception as e:
+                                    print(f"Error in model forward pass (remaining): {e}")
+                                    print(f"Input data shape: {this_data.shape}")
+                                    raise e
+                            else:
+                                print(f"Debug: Processing remaining data, this_data shape: {this_data.shape}")
+                                try:
+                                    this_output = model(this_data)
+                                    output.append(this_output)
+                                except Exception as e:
+                                    print(f"Error in model forward pass (remaining): {e}")
+                                    print(f"Input data shape: {this_data.shape}")
+                                    raise e
+
+                    # Concatenate outputs
+                    if output:
+                        output = torch.cat(output, dim=0)
+                        if criterion_tdoa is not None and output_tdoa:
+                            output_tdoa = torch.cat(output_tdoa, dim=0)
                     else:
-                        this_output = model(this_data)
-                        output.append(this_output)
-                    
-                    output = torch.cat(output, dim=0)
+                        # Fallback if no chunks were processed
+                        if criterion_tdoa is not None:
+                            output, output_tdoa = model(data)
+                        else:
+                            output = model(data)
                     
 
                 else:
@@ -473,6 +523,9 @@ def test_epoch(data_generator, model, criterion, dcase_output_folder, params, de
             # dump SELD results to the correspondin file
 
             output_file = os.path.join(dcase_output_folder, test_filelist[file_cnt].replace('.npy', '.csv'))
+
+            # Update progress bar with current file
+            pbar.set_postfix({'Current': test_filelist[file_cnt].split('/')[-1][:20]})
             file_cnt += 1
             output_dict = {}
             if params['multi_accdoa'] is True:
@@ -484,15 +537,15 @@ def test_epoch(data_generator, model, criterion, dcase_output_folder, params, de
                         flag_2sim0 = determine_similar_location(sed_pred2[frame_cnt][class_cnt], sed_pred0[frame_cnt][class_cnt], doa_pred2[frame_cnt], doa_pred0[frame_cnt], class_cnt, params['thresh_unify'], params['unique_classes'])
                         # unify or not unify according to flag
                         if flag_0sim1 + flag_1sim2 + flag_2sim0 == 0:
-                            if sed_pred0[frame_cnt][class_cnt]>0.5:
+                            if sed_pred0[frame_cnt][class_cnt]>detection_threshold:
                                 if frame_cnt not in output_dict:
                                     output_dict[frame_cnt] = []
                                 output_dict[frame_cnt].append([class_cnt, doa_pred0[frame_cnt][class_cnt], doa_pred0[frame_cnt][class_cnt+params['unique_classes']], doa_pred0[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred0[frame_cnt][class_cnt]])
-                            if sed_pred1[frame_cnt][class_cnt]>0.5:
+                            if sed_pred1[frame_cnt][class_cnt]>detection_threshold:
                                 if frame_cnt not in output_dict:
                                     output_dict[frame_cnt] = []
                                 output_dict[frame_cnt].append([class_cnt, doa_pred1[frame_cnt][class_cnt], doa_pred1[frame_cnt][class_cnt+params['unique_classes']], doa_pred1[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred1[frame_cnt][class_cnt]])
-                            if sed_pred2[frame_cnt][class_cnt]>0.5:
+                            if sed_pred2[frame_cnt][class_cnt]>detection_threshold:
                                 if frame_cnt not in output_dict:
                                     output_dict[frame_cnt] = []
                                 output_dict[frame_cnt].append([class_cnt, doa_pred2[frame_cnt][class_cnt], doa_pred2[frame_cnt][class_cnt+params['unique_classes']], doa_pred2[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred2[frame_cnt][class_cnt]])
@@ -500,19 +553,19 @@ def test_epoch(data_generator, model, criterion, dcase_output_folder, params, de
                             if frame_cnt not in output_dict:
                                 output_dict[frame_cnt] = []
                             if flag_0sim1:
-                                if sed_pred2[frame_cnt][class_cnt]>0.5:
+                                if sed_pred2[frame_cnt][class_cnt]>detection_threshold:
                                     output_dict[frame_cnt].append([class_cnt, doa_pred2[frame_cnt][class_cnt], doa_pred2[frame_cnt][class_cnt+params['unique_classes']], doa_pred2[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred2[frame_cnt][class_cnt]])
                                 doa_pred_fc = (doa_pred0[frame_cnt] + doa_pred1[frame_cnt]) / 2
                                 dist_pred_fc = (dist_pred0[frame_cnt] + dist_pred1[frame_cnt]) / 2
                                 output_dict[frame_cnt].append([class_cnt, doa_pred_fc[class_cnt], doa_pred_fc[class_cnt+params['unique_classes']], doa_pred_fc[class_cnt+2*params['unique_classes']], dist_pred_fc[class_cnt]])
                             elif flag_1sim2:
-                                if sed_pred0[frame_cnt][class_cnt]>0.5:
+                                if sed_pred0[frame_cnt][class_cnt]>detection_threshold:
                                     output_dict[frame_cnt].append([class_cnt, doa_pred0[frame_cnt][class_cnt], doa_pred0[frame_cnt][class_cnt+params['unique_classes']], doa_pred0[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred0[frame_cnt][class_cnt]])
                                 doa_pred_fc = (doa_pred1[frame_cnt] + doa_pred2[frame_cnt]) / 2
                                 dist_pred_fc = (dist_pred1[frame_cnt] + dist_pred2[frame_cnt]) / 2
                                 output_dict[frame_cnt].append([class_cnt, doa_pred_fc[class_cnt], doa_pred_fc[class_cnt+params['unique_classes']], doa_pred_fc[class_cnt+2*params['unique_classes']], dist_pred_fc[class_cnt]])
                             elif flag_2sim0:
-                                if sed_pred1[frame_cnt][class_cnt]>0.5:
+                                if sed_pred1[frame_cnt][class_cnt]>detection_threshold:
                                     output_dict[frame_cnt].append([class_cnt, doa_pred1[frame_cnt][class_cnt], doa_pred1[frame_cnt][class_cnt+params['unique_classes']], doa_pred1[frame_cnt][class_cnt+2*params['unique_classes']], dist_pred1[frame_cnt][class_cnt]])
                                 doa_pred_fc = (doa_pred2[frame_cnt] + doa_pred0[frame_cnt]) / 2
                                 dist_pred_fc = (dist_pred2[frame_cnt] + dist_pred0[frame_cnt]) / 2
@@ -526,7 +579,7 @@ def test_epoch(data_generator, model, criterion, dcase_output_folder, params, de
             else:
                 for frame_cnt in range(sed_pred.shape[0]):
                     for class_cnt in range(sed_pred.shape[1]):
-                        if sed_pred[frame_cnt][class_cnt]>0.5:
+                        if sed_pred[frame_cnt][class_cnt]>detection_threshold:
                             if frame_cnt not in output_dict:
                                 output_dict[frame_cnt] = []
                             output_dict[frame_cnt].append([class_cnt, doa_pred[frame_cnt][class_cnt], doa_pred[frame_cnt][class_cnt+params['unique_classes']], doa_pred[frame_cnt][class_cnt+2*params['unique_classes']]]) 
@@ -628,6 +681,18 @@ def main(argv):
     device = torch.device("cuda" if use_cuda else "cpu")
     torch.autograd.set_detect_anomaly(True)
 
+    # Print GPU info
+    print(f"\n{'='*60}")
+    print(f"CUDA available: {use_cuda}")
+    print(f"Using device: {device}")
+    if use_cuda:
+        gpu_count = torch.cuda.device_count()
+        print(f"Number of GPUs available: {gpu_count}")
+        for i in range(gpu_count):
+            print(f"GPU {i}: {torch.cuda.get_device_name(i)} - {torch.cuda.get_device_properties(i).total_memory / 1024**3:.2f} GB")
+        print(f"Using DataParallel with {gpu_count} GPUs")
+    print(f"{'='*60}\n")
+
     # use parameter set defined by user
     task_id = '1' if len(argv) < 2 else argv[1]
     params = parameters.get_params(task_id)
@@ -721,6 +786,12 @@ def main(argv):
 
             model, data_in, vid_data_in, data_out = get_model_and_sizes(params, data_gen_train, device)
 
+            # Use DataParallel for multi-GPU
+            if use_cuda and torch.cuda.device_count() > 1:
+                log_string(f'Using DataParallel with {torch.cuda.device_count()} GPUs')
+                model = nn.DataParallel(model)
+                model = model.to(device)
+
             if params['finetune_mode']:
                 log_string('Running in finetuning mode. Initializing the model to the weights - {}'.format(params['pretrained_model_weights']))
                 state_dict = torch.load(params['pretrained_model_weights'], map_location='cpu')
@@ -731,7 +802,18 @@ def main(argv):
                     model_dict = model.state_dict()
                     state_dict = {k: v for k, v in state_dict.items() if
                         (k in model_dict) and (model_dict[k].shape == state_dict[k].shape)}
-                model.load_state_dict(state_dict, strict=False)
+                # Handle DataParallel model loading
+                if use_cuda and torch.cuda.device_count() > 1:
+                    # If using DataParallel, add 'module.' prefix to state_dict keys
+                    new_state_dict = {}
+                    for key, value in state_dict.items():
+                        if not key.startswith('module.'):
+                            new_state_dict['module.' + key] = value
+                        else:
+                            new_state_dict[key] = value
+                    model.load_state_dict(new_state_dict, strict=False)
+                else:
+                    model.load_state_dict(state_dict, strict=False)
 
 
             log_string('---------------- SELD-net -------------------')
@@ -739,11 +821,14 @@ def main(argv):
             log_string('MODEL:\n\tdropout_rate: {}\n\tCNN: nb_cnn_filt: {}, f_pool_size{}, t_pool_size{}\n, rnn_size: {}\n, nb_attention_blocks: {}\n, fnn_size: {}\n'.format(
                 params['dropout_rate'], params['nb_cnn2d_filt'], params['f_pool_size'], params['t_pool_size'], params['rnn_size'], params['nb_self_attn_layers'],
                 params['fnn_size']))
-            if not params['predict_tdoa']:
-                if vid_data_in is not None:
-                    summary(model, [data_in, vid_data_in])
-                else:
-                    summary(model, data_in)
+            if not params['predict_tdoa'] and params['mode'] != 'dev':  # Skip summary in dev mode to save memory
+                try:
+                    if vid_data_in is not None:
+                        summary(model, [data_in, vid_data_in])
+                    else:
+                        summary(model, data_in)
+                except Exception as e:
+                    log_string(f'Could not generate model summary: {e}')
 
             # Dump results in DCASE output format for calculating final scores
             dcase_output_val_folder = os.path.join(params['dcase_output_dir'], '{}_{}_val'.format(unique_name, strftime("%Y%m%d%H%M%S", gmtime())))
@@ -786,7 +871,12 @@ def main(argv):
             optimizer.zero_grad()
             optimizer.step()
 
-            if params['multi_accdoa'] is True:
+            # Select loss criterion based on strategy
+            if params.get('use_focal_loss', False):
+                # Strategy 2: Use focal loss for class imbalance
+                criterion = get_improved_criterion(params)
+                log_string("🎯 Using Focal Loss for class imbalance handling")
+            elif params['multi_accdoa'] is True:
                 criterion = seldnet_model.MSELoss_ADPIT(relative_dist=params['relative_dist'], no_dist=params['no_dist'])
             else:
                 criterion = nn.MSELoss()
@@ -915,8 +1005,27 @@ def main(argv):
 
         model, data_in, vid_data_in, data_out = get_model_and_sizes(params, data_gen_eval, device)
 
+        # Use DataParallel for multi-GPU in eval mode
+        if use_cuda and torch.cuda.device_count() > 1:
+            print(f'Using DataParallel with {torch.cuda.device_count()} GPUs for evaluation')
+            model = nn.DataParallel(model)
+            model = model.to(device)
+
         print('Load final model weights from:' + params['pretrained_model_weights'])
-        model.load_state_dict(torch.load(params['pretrained_model_weights'], map_location='cpu'))
+        state_dict = torch.load(params['pretrained_model_weights'], map_location='cpu')
+
+        # Handle DataParallel model loading
+        if use_cuda and torch.cuda.device_count() > 1:
+            # If using DataParallel, add 'module.' prefix to state_dict keys
+            new_state_dict = {}
+            for key, value in state_dict.items():
+                if not key.startswith('module.'):
+                    new_state_dict['module.' + key] = value
+                else:
+                    new_state_dict[key] = value
+            model.load_state_dict(new_state_dict)
+        else:
+            model.load_state_dict(state_dict)
 
         # Dump results in DCASE output format for calculating final scores
         loc_output = 'multiaccdoa' if params['multi_accdoa'] else 'accdoa'

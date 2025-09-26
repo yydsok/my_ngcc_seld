@@ -254,14 +254,14 @@ def get_params(argv='1'):
         params['ChAtten_ULE'] = True
         params['CMT_block'] = True
 
-        params["f_pool_size"] = [1,2,2] # change to [1, 1, 1] to use the "Large" version
+        params["f_pool_size"] = [1,1,1] # change to [1, 1, 1] to use the "Large" version
         params['t_pool_size'] = [1,1, params['feature_label_resolution']]
         params['nb_fnn_layers'] = 1
         params['fnn_size'] = 256
 
-        params['finetune_mode'] = True
+        params['finetune_mode'] = True  # Need True to load pretrained weights
         params['raw_chunks'] = True
-        params['pretrained_model_weights'] = 'models/9_tdoa-3tracks-16channels.h5' 
+        params['pretrained_model_weights'] = 'models/333_cst-3t16c-large.h5'  # Using CST-Former Large model
         params['dataset'] = 'mic'
         params['n_mics'] = 4
         params['ngcc_channels'] = 32
@@ -275,6 +275,240 @@ def get_params(argv='1'):
         params['max_tau'] = 6
         params['tracks'] = 3
         params['fixed_tdoa'] = True
+
+        # Optimize batch size for multi-GPU DataParallel
+        params['batch_size'] = 64  # Further increased batch size to 64 for better GPU utilization
+        params['eval_batch_size'] = 64
+
+        # Debug settings - use smaller dataset for testing
+        params['quick_test'] = False  # Disable quick test mode for full evaluation
+
+        # Add evaluation mode settings - using 'dev' mode as README refers to development dataset
+        params['mode'] = 'dev'  # Use dev mode since README mentions "test split of development dataset"
+        params['cst_type'] = 'large'  # Explicitly specify Large model
+        params['nb_epochs'] = 1  # Just evaluate pretrained model, don't train
+
+    elif argv == '444': # Fine-tuning configuration for F-score improvement
+        print("[FINE-TUNING] CST-Former Large Model Optimization for F-score 20%+\n")
+
+        # Base CST-Former + NGCC configuration
+        params['model'] = 'cstformer'
+        params['use_ngcc'] = True
+        params['multi_accdoa'] = True
+        params['t_pooling_loc'] = 'front'
+
+        params['FreqAtten'] = True
+        params['ChAtten_ULE'] = True
+        params['CMT_block'] = True
+
+        params["f_pool_size"] = [1,1,1] # Large version
+        params['t_pool_size'] = [1,1, params['feature_label_resolution']]
+        params['nb_fnn_layers'] = 1
+        params['fnn_size'] = 256
+
+        # Load pretrained model for fine-tuning
+        params['finetune_mode'] = True
+        params['raw_chunks'] = True
+        params['pretrained_model_weights'] = 'models/333_cst-3t16c-large.h5'
+        params['dataset'] = 'mic'
+        params['n_mics'] = 4
+        params['ngcc_channels'] = 32
+        params['ngcc_out_channels'] = 16
+        params['saved_chunks'] = True
+        params['use_mel'] = True
+        params['use_mfcc'] = False
+
+        params['predict_tdoa'] = False
+        params['lambda'] = 0.0
+        params['max_tau'] = 6
+        params['tracks'] = 3
+        params['fixed_tdoa'] = True
+
+        # 🎯 FINE-TUNING OPTIMIZATIONS FOR F-SCORE IMPROVEMENT
+
+        # Extended training for continued learning
+        params['nb_epochs'] = 50  # Increased from 1 to 50
+        params['eval_freq'] = 5   # Evaluate every 5 epochs
+
+        # Optimized learning rate for fine-tuning
+        params['lr'] = 1e-5       # Much lower for fine-tuning (was 1e-3)
+        params['final_lr'] = 1e-7 # Even lower final rate
+        params['weight_decay'] = 0.01  # Reduced weight decay (was 0.05)
+        params['warmup'] = 2      # Shorter warmup (was 5)
+
+        # Improved batch configuration
+        params['batch_size'] = 32      # Smaller for better gradients (was 64)
+        params['eval_batch_size'] = 64 # Keep larger for evaluation
+        params['dropout_rate'] = 0.02  # Lower dropout for fine-tuning (was 0.05)
+
+        # Tighter thresholds for better detection
+        params['thresh_unify'] = 10         # Tighter unification (was 15)
+        params['detection_threshold'] = 0.3  # Lower SED detection threshold for higher recall
+
+        # Training control
+        params['patience'] = 25        # Stop if no improvement for 25 epochs
+        params['quick_test'] = False   # Full dataset
+
+        # Use dev mode for training on development dataset
+        params['mode'] = 'dev'
+        params['cst_type'] = 'large'
+
+        print("🎯 TARGET: Improve F-score from 13.7% to 20%+")
+        print("🚀 Key improvements:")
+        print("   - Extended training: 50 epochs")
+        print("   - Lower learning rate: 1e-5")
+        print("   - Smaller batch size: 32")
+        print("   - Reduced dropout: 0.02")
+        print("   - Early stopping: 25 patience")
+
+    elif argv == '555': # Strategy 1: Aggressive Detection + Higher LR
+        print("[AGGRESSIVE BOOST] Ultra-low threshold + Higher LR for F-score 20%+\n")
+
+        # Base CST-Former + NGCC configuration
+        params['model'] = 'cstformer'
+        params['use_ngcc'] = True
+        params['multi_accdoa'] = True
+        params['t_pooling_loc'] = 'front'
+
+        params['FreqAtten'] = True
+        params['ChAtten_ULE'] = True
+        params['CMT_block'] = True
+
+        params["f_pool_size"] = [1,1,1] # Large version
+        params['t_pool_size'] = [1,1, params['feature_label_resolution']]
+        params['nb_fnn_layers'] = 1
+        params['fnn_size'] = 256
+
+        # Load pretrained model
+        params['finetune_mode'] = True
+        params['raw_chunks'] = True
+        params['pretrained_model_weights'] = 'models_audio/444_finetune_run_dev_split0_multiaccdoa_mic_gcc_model.h5'  # Use improved model
+        params['dataset'] = 'mic'
+        params['n_mics'] = 4
+        params['ngcc_channels'] = 32
+        params['ngcc_out_channels'] = 16
+        params['saved_chunks'] = True
+        params['use_mel'] = True
+        params['use_mfcc'] = False
+
+        params['predict_tdoa'] = False
+        params['lambda'] = 0.0
+        params['max_tau'] = 6
+        params['tracks'] = 3
+        params['fixed_tdoa'] = True
+
+        # 🚀 AGGRESSIVE OPTIMIZATIONS FOR F-SCORE BOOST
+
+        # Ultra-low detection threshold for maximum recall
+        params['detection_threshold'] = 0.15  # Much lower than 0.3
+
+        # Higher learning rate for faster convergence
+        params['lr'] = 5e-5           # Higher than previous 1e-5
+        params['final_lr'] = 1e-6     # Still conservative final
+        params['weight_decay'] = 0.005 # Lower weight decay
+        params['warmup'] = 1          # Shorter warmup
+
+        # More aggressive training
+        params['nb_epochs'] = 30      # Shorter for fast iteration
+        params['eval_freq'] = 3       # Evaluate every 3 epochs
+        params['batch_size'] = 24     # Smaller batch for better gradients
+        params['eval_batch_size'] = 64
+        params['dropout_rate'] = 0.01 # Lower dropout
+
+        # Tighter thresholds
+        params['thresh_unify'] = 5    # Much tighter unification
+
+        # Early stopping
+        params['patience'] = 15       # Faster stopping
+        params['quick_test'] = False
+        params['mode'] = 'dev'
+        params['cst_type'] = 'large'
+
+        print("🚀 AGGRESSIVE STRATEGY ACTIVATED:")
+        print("   - Detection threshold: 0.15 (ultra-low for max recall)")
+        print("   - Learning rate: 5e-5 (3.3x higher)")
+        print("   - Evaluation every 3 epochs")
+        print("   - Tighter unification: 5 degrees")
+        print("   - Target: F-score 20%+")
+
+    elif argv == '666': # Strategy 2: Focal Loss + Class Balancing
+        print("[FOCAL LOSS STRATEGY] Class Balancing + Focal Loss for F-score 20%+\n")
+
+        # Base CST-Former + NGCC configuration
+        params['model'] = 'cstformer'
+        params['use_ngcc'] = True
+        params['multi_accdoa'] = True
+        params['t_pooling_loc'] = 'front'
+
+        params['FreqAtten'] = True
+        params['ChAtten_ULE'] = True
+        params['CMT_block'] = True
+
+        params["f_pool_size"] = [1,1,1] # Large version
+        params['t_pool_size'] = [1,1, params['feature_label_resolution']]
+        params['nb_fnn_layers'] = 1
+        params['fnn_size'] = 256
+
+        # Load pretrained model
+        params['finetune_mode'] = True
+        params['raw_chunks'] = True
+        params['pretrained_model_weights'] = 'models_audio/444_finetune_run_dev_split0_multiaccdoa_mic_gcc_model.h5'  # Use improved model
+        params['dataset'] = 'mic'
+        params['n_mics'] = 4
+        params['ngcc_channels'] = 32
+        params['ngcc_out_channels'] = 16
+        params['saved_chunks'] = True
+        params['use_mel'] = True
+        params['use_mfcc'] = False
+
+        params['predict_tdoa'] = False
+        params['lambda'] = 0.0
+        params['max_tau'] = 6
+        params['tracks'] = 3
+        params['fixed_tdoa'] = True
+
+        # 🎯 FOCAL LOSS STRATEGY FOR CLASS IMBALANCE
+
+        # Moderate detection threshold (between conservative and aggressive)
+        params['detection_threshold'] = 0.2  # Between 0.15 and 0.3
+
+        # Conservative learning rate for focal loss training
+        params['lr'] = 3e-5           # Between 1e-5 and 5e-5
+        params['final_lr'] = 5e-7     # Very low final rate
+        params['weight_decay'] = 0.01 # Balanced regularization
+        params['warmup'] = 2          # Short warmup
+
+        # Focal loss parameters for class imbalance
+        params['use_focal_loss'] = True     # Enable focal loss
+        params['focal_alpha'] = 0.25        # Focus on hard examples
+        params['focal_gamma'] = 2.0         # Standard focal loss gamma
+        params['use_class_weights'] = True  # Apply class balancing weights
+        params['label_smoothing'] = 0.1     # Reduce overconfidence
+
+        # Extended training parameters for focal loss
+        params['nb_epochs'] = 250     # Much longer training for better focal loss convergence
+        params['eval_freq'] = 5       # Evaluate every 5 epochs
+        params['batch_size'] = 64     # Increased batch size for better GPU utilization
+        params['eval_batch_size'] = 128
+        params['dropout_rate'] = 0.02 # Slight regularization
+
+        # Moderate thresholds
+        params['thresh_unify'] = 8    # Moderate unification
+
+        # Much longer patience for extended focal loss training
+        params['patience'] = 100      # Allow sufficient time for 250 epochs of class balancing
+        params['quick_test'] = False
+        params['mode'] = 'dev'
+        params['cst_type'] = 'large'
+
+        print("🎯 FOCAL LOSS STRATEGY ACTIVATED:")
+        print("   - Focal Loss: α=0.25, γ=2.0 (addresses class imbalance)")
+        print("   - Class weights: Automatic balancing")
+        print("   - Detection threshold: 0.2 (moderate)")
+        print("   - Learning rate: 3e-5 (conservative for focal)")
+        print("   - Label smoothing: 0.1")
+        print("   - Extended training: 40 epochs")
+        print("   - Target: F-score 20%+ via class balancing")
 
     elif argv == '999':
         print("QUICK TEST MODE\n")
